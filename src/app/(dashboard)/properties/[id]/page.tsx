@@ -29,7 +29,9 @@ import {
   RefreshCw,
   GitMerge,
   Sparkles,
+  BrainCircuit,
 } from "lucide-react";
+import { PredictionPanel, OwnershipTimeline, ConsistencyPanel } from "@/components/intel/panels";
 
 function formatPrice(n: number | null): string {
   if (!n) return "—";
@@ -50,7 +52,7 @@ export default function PropertyDetailsPage({ params }: { params: Promise<{ id: 
   const router = useRouter();
   const { getAccessToken } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<"overview" | "risk" | "legal" | "documents" | "news">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "risk" | "predictions" | "legal" | "documents" | "news">("overview");
   const [property, setProperty] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
@@ -210,7 +212,10 @@ export default function PropertyDetailsPage({ params }: { params: Promise<{ id: 
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href={`/properties/${propertyId}/report`} className="pi-btn-ghost inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-platinum/80">
+              <FileText className="w-4 h-4" /> Intelligence report
+            </Link>
             <StatusBadge status={property.status} />
             <RiskBadge
               level={property.riskScore?.riskLevel}
@@ -247,6 +252,7 @@ export default function PropertyDetailsPage({ params }: { params: Promise<{ id: 
         {[
           { id: "overview", label: "Overview & Specs", icon: Building2 },
           { id: "risk", label: "AI Risk Intelligence", icon: ShieldAlert },
+          { id: "predictions", label: "Model Predictions", icon: BrainCircuit },
           { id: "legal", label: "Legal & Court Cases", icon: Scale },
           { id: "documents", label: "Documents (7/12, Title)", icon: FileText },
           { id: "news", label: "News Intelligence", icon: Newspaper },
@@ -466,6 +472,17 @@ export default function PropertyDetailsPage({ params }: { params: Promise<{ id: 
         </div>
       )}
 
+      {/* Model predictions */}
+      {activeTab === "predictions" && (
+        <div className="pi-card p-6 space-y-4">
+          <h3 className="font-sora text-base font-bold text-platinum flex items-center gap-2">
+            <BrainCircuit className="w-5 h-5 text-platinum/70" />
+            Model Predictions
+          </h3>
+          <PredictionPanel propertyId={propertyId} />
+        </div>
+      )}
+
       {/* Tab 3: Legal Intelligence */}
       {activeTab === "legal" && (
         <div className="pi-card p-6 space-y-4">
@@ -621,6 +638,19 @@ export default function PropertyDetailsPage({ params }: { params: Promise<{ id: 
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {activeTab === "documents" && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="pi-card p-6 space-y-4">
+            <h3 className="font-sora text-base font-bold text-platinum">Do the documents agree?</h3>
+            <ConsistencyPanel propertyId={propertyId} />
+          </div>
+          <div className="pi-card p-6 space-y-4">
+            <h3 className="font-sora text-base font-bold text-platinum">Ownership timeline</h3>
+            <OwnershipTimeline propertyId={propertyId} />
           </div>
         </div>
       )}

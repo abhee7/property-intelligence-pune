@@ -121,7 +121,13 @@ export async function gatherRiskInputs(tenantId: string, propertyId: string, sha
     select: { matchType: true, status: true },
   });
 
+  const pricePrediction = await prisma.mlPrediction.findFirst({
+    where: { propertyId, tenantId, modelKind: "price_tier" },
+    select: { label: true, note: true },
+  });
+
   return {
+    pricePrediction,
     property: { status: property.status, surveyNumber: property.surveyNumber, hasOwner: !!property.ownerId },
     courtCases: property.courtLinks.map((l: any) => ({
       caseNumber: l.courtCase.caseNumber,

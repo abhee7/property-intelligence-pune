@@ -57,6 +57,8 @@ export interface RiskInputs {
   mandatoryDocTypes: { slug: string; name: string }[];
   documents: RiskDocument[];
   matches: RiskMatch[];
+  /** The price_tier model's verdict, shown as evidence only; it never changes a score. */
+  pricePrediction?: { label: string; note: string | null } | null;
   now?: Date;
 }
 
@@ -279,6 +281,8 @@ function ownershipStability(i: RiskInputs): Omit<FactorResult, "weight"> {
   if (p.total === 5) {
     p.note(i.documents.some((d) => checkStatus(d, "ownerName") === "match") ? "Owner on record agrees with the documents" : "No document yet confirms the owner on record");
   }
+  // Informational only (0 points): an out-of-line price hints at a mis-stated sale, so it sits with ownership
+  if (i.pricePrediction) p.note(`Price model (info only, no score impact): ${i.pricePrediction.note || `listed price falls in the "${i.pricePrediction.label}" tier`}`);
   return {
     key: "ownership",
     name: FACTOR_NAMES.ownership,

@@ -16,3 +16,6 @@ prisma/*.bak
 
 # real documents contain real people's details - never commit them
 real-scans/
+
+# Python bytecode from ml/
+__pycache__/

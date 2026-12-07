@@ -147,6 +147,7 @@ model Property {
   riskScore     RiskScore?
   media         PropertyMedia[]
   notifications Notification[]
+  mlPredictions MlPrediction[]
   courtLinks    CourtCasePropertyLink[]
   newsMentions  NewspaperPropertyMention[]
   matchesAsA    PropertyMatch[] @relation("MatchPropertyA")
@@ -209,6 +210,13 @@ model Document {
   ocrConfidence  Float?
   ocrError       String?
   extractedData  String    @default("{}")
+  // Human review, kept apart from what the OCR read: extractedData is never overwritten.
+  // correctedData holds only the fields a reviewer changed ({ field: value }); reviewStatus is
+  // "unreviewed" | "confirmed" | "corrected".
+  correctedData  String    @default("{}")
+  reviewStatus   String    @default("unreviewed")
+  reviewedBy     String?
+  reviewedAt     DateTime?
   checksumSha256 String?
   processedAt    DateTime?
   createdAt      DateTime  @default(now())
@@ -447,4 +455,25 @@ model Transliteration {
   model     String?
   createdAt DateTime @default(now())
   @@unique([source, kind])
+}
+
+// Output of the Python models in ml/ (written by ml/predict.py). One row per property per model kind;
+// a re-run replaces it. modelKind: "price_tier" (trained on real Kaggle prices) or "rule_surrogate"
+// (a demonstration model trained to copy the rule engine's risk level — not real-world risk).
+model MlPrediction {
+  id            String   @id @default(cuid())
+  tenantId      String
+  propertyId    String
+  modelKind     String
+  modelName     String   // "logistic_regression" | "random_forest" | "xgboost"
+  modelVersion  String
+  label         String
+  probabilities String   @default("{}") // { label: probability }
+  explanation   String   @default("[]") // [{ feature, value, shap }] top contributions, largest |shap| first
+  features      String   @default("{}") // the inputs used, for display
+  note          String?  // e.g. price-anomaly verdict
+  createdAt     DateTime @default(now())
+  property Property @relation(fields: [propertyId], references: [id])
+  @@unique([propertyId, modelKind])
+  @@index([tenantId, modelKind])
 }

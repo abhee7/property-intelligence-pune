@@ -494,3 +494,42 @@
   color: #f4f6fa;
 }
 
+
+/* ─── Print: the report page prints as plain dark-on-white ─── */
+@media print {
+  aside,
+  header,
+  .no-print,
+  .fixed {
+    display: none !important;
+  }
+  .lg\:ml-\[312px\],
+  .lg\:ml-\[120px\] {
+    margin-left: 0 !important;
+  }
+  main {
+    margin-top: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+  }
+  html,
+  body,
+  .bg-void {
+    background: #fff !important;
+  }
+  .pi-report,
+  .pi-report * {
+    color: #111 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    border-color: #bbb !important;
+  }
+  .pi-report .pi-card::before {
+    display: none;
+  }
+  .pi-report .pi-card {
+    break-inside: avoid;
+    margin-bottom: 8px;
+  }
+}

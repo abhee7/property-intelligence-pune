@@ -112,6 +112,46 @@ async function findOtherPropertiesForDocument(
   return out.sort((a, b) => b.score - a.score).slice(0, 3);
 }
 
+/**
+ * Compares an extraction with the property record (no OCR involved). Used after OCR and again
+ * after a human review, where `reviewedFields` are exempt from the low-scan-confidence hold-back.
+ */
+export async function verifyExtraction(
+  property: { id: string; tenantId: string; surveyNumber: string | null; areaSqft: number | null; metadata: string | null; owner: { firstName: string; lastName: string } | null },
+  extraction: ExtractionResult,
+  uploadedKind: ReturnType<typeof kindFromSlug>,
+  scanConfidence: number,
+  reviewedFields: string[] = [],
+): Promise<VerificationResult> {
+  let village: string | null = null;
+  try {
+    village = JSON.parse(property.metadata || "{}").village ?? null;
+  } catch {}
+
+  const facts = {
+    surveyNumber: property.surveyNumber,
+    areaSqft: property.areaSqft,
+    ownerName: property.owner ? `${property.owner.firstName} ${property.owner.lastName}` : null,
+    village,
+  };
+
+  // Marathi owner/village vs English record: ask Claude (cached) how those names are spelled in English.
+  // Without a key — or if the call fails — the rule-based transliteration is used on its own.
+  const translit = await resolveTransliterations(transliterationNeeds(extraction, facts));
+  if (translit.error) console.warn(`[ocr] transliteration fell back to rules for property ${property.id}: ${translit.error}`);
+
+  const verification = verifyAgainstProperty(extraction, facts, uploadedKind, scanConfidence, translit.spellings, reviewedFields);
+
+  const others = await findOtherPropertiesForDocument(
+    property.tenantId,
+    property.id,
+    extraction.fields,
+    verification.checks.find((c) => c.field === "surveyNumber")?.status,
+  );
+  if (others.length) verification.possibleOtherProperties = others;
+  return verification;
+}
+
 // ─── The job itself ───
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
@@ -207,32 +247,7 @@ export async function processDocumentOcr(documentId: string): Promise<void> {
       return;
     }
 
-    let village: string | null = null;
-    try {
-      village = JSON.parse(doc.property.metadata || "{}").village ?? null;
-    } catch {}
-
-    const facts = {
-      surveyNumber: doc.property.surveyNumber,
-      areaSqft: doc.property.areaSqft,
-      ownerName: doc.property.owner ? `${doc.property.owner.firstName} ${doc.property.owner.lastName}` : null,
-      village,
-    };
-
-    // Marathi owner/village vs English record: ask Claude (cached) how those names are spelled in English.
-    // Without a key — or if the call fails — the rule-based transliteration is used on its own.
-    const translit = await resolveTransliterations(transliterationNeeds(extraction, facts));
-    if (translit.error) console.warn(`[ocr] transliteration fell back to rules for ${documentId}: ${translit.error}`);
-
-    const verification = verifyAgainstProperty(extraction, facts, uploadedKind, ocr.confidence, translit.spellings);
-
-    const others = await findOtherPropertiesForDocument(
-      doc.property.tenantId,
-      doc.propertyId,
-      extraction.fields,
-      verification.checks.find((c) => c.field === "surveyNumber")?.status,
-    );
-    if (others.length) verification.possibleOtherProperties = others;
+    const verification = await verifyExtraction(doc.property, extraction, uploadedKind, ocr.confidence);
 
     const stored: StoredExtraction = {
       ...extraction,

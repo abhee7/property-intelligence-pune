@@ -1,0 +1,297 @@
+{
+  "kind": "rule_surrogate",
+  "labelSource": "rule_engine",
+  "description": "Risk level (Minimal..Critical) assigned by PropIntel's rule engine, reproduced by a model from raw per-property signals.",
+  "classes": [
+    "MINIMAL",
+    "LOW",
+    "MODERATE",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "split": {
+    "train": 573,
+    "validation": 191,
+    "test": 192,
+    "method": "stratified 60/20/20, seed 42"
+  },
+  "features": [
+    "active_cases",
+    "closed_cases",
+    "active_cases_with_stay",
+    "active_fraud_or_title_cases",
+    "docs_verified",
+    "docs_discrepancies",
+    "mandatory_doc_types_present",
+    "owner_on_record",
+    "duplicate_matches_confirmed",
+    "duplicate_matches_pending",
+    "conflict_matches_confirmed",
+    "conflict_matches_pending",
+    "negative_news_mentions"
+  ],
+  "models": [
+    {
+      "name": "logistic_regression",
+      "validation": {
+        "accuracy": 0.9842931937172775,
+        "precisionMacro": 0.9155555555555555,
+        "recallMacro": 0.964354527938343,
+        "f1Macro": 0.9334331688982852,
+        "rocAucOvr": 0.9998902472105538
+      },
+      "test": {
+        "accuracy": 1.0,
+        "precisionMacro": 1.0,
+        "recallMacro": 1.0,
+        "f1Macro": 1.0,
+        "rocAucOvr": 1.0
+      },
+      "confusionMatrix": {
+        "labels": [
+          "MINIMAL",
+          "LOW",
+          "MODERATE",
+          "HIGH",
+          "CRITICAL"
+        ],
+        "matrix": [
+          [
+            4,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            6,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            173,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            8,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "name": "random_forest",
+      "validation": {
+        "accuracy": 0.9842931937172775,
+        "precisionMacro": 0.9016666666666666,
+        "recallMacro": 0.964354527938343,
+        "f1Macro": 0.9299483204134367,
+        "rocAucOvr": 0.9992874078481236
+      },
+      "test": {
+        "accuracy": 1.0,
+        "precisionMacro": 1.0,
+        "recallMacro": 1.0,
+        "f1Macro": 1.0,
+        "rocAucOvr": 1.0
+      },
+      "confusionMatrix": {
+        "labels": [
+          "MINIMAL",
+          "LOW",
+          "MODERATE",
+          "HIGH",
+          "CRITICAL"
+        ],
+        "matrix": [
+          [
+            4,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            6,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            173,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            8,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "name": "xgboost",
+      "validation": {
+        "accuracy": 0.9842931937172775,
+        "precisionMacro": 0.9016666666666666,
+        "recallMacro": 0.964354527938343,
+        "f1Macro": 0.9299483204134367,
+        "rocAucOvr": 0.9996458409545868
+      },
+      "test": {
+        "accuracy": 1.0,
+        "precisionMacro": 1.0,
+        "recallMacro": 1.0,
+        "f1Macro": 1.0,
+        "rocAucOvr": 1.0
+      },
+      "confusionMatrix": {
+        "labels": [
+          "MINIMAL",
+          "LOW",
+          "MODERATE",
+          "HIGH",
+          "CRITICAL"
+        ],
+        "matrix": [
+          [
+            4,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            6,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            173,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            8,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        ]
+      }
+    }
+  ],
+  "selected": "logistic_regression",
+  "selectionReason": "highest validation macro-F1",
+  "globalShap": [
+    {
+      "feature": "mandatory_doc_types_present",
+      "meanAbsShap": 0.4007247531091898
+    },
+    {
+      "feature": "active_fraud_or_title_cases",
+      "meanAbsShap": 0.2638217312810069
+    },
+    {
+      "feature": "docs_verified",
+      "meanAbsShap": 0.24579888330441566
+    },
+    {
+      "feature": "active_cases",
+      "meanAbsShap": 0.24174284279137387
+    },
+    {
+      "feature": "duplicate_matches_pending",
+      "meanAbsShap": 0.18569295045062645
+    },
+    {
+      "feature": "active_cases_with_stay",
+      "meanAbsShap": 0.07683285982035047
+    },
+    {
+      "feature": "conflict_matches_pending",
+      "meanAbsShap": 0.06426343703919095
+    },
+    {
+      "feature": "docs_discrepancies",
+      "meanAbsShap": 0.04514237501956945
+    },
+    {
+      "feature": "closed_cases",
+      "meanAbsShap": 0.028657314877315317
+    },
+    {
+      "feature": "negative_news_mentions",
+      "meanAbsShap": 0.027150811372392548
+    },
+    {
+      "feature": "owner_on_record",
+      "meanAbsShap": 0.024483922299104427
+    },
+    {
+      "feature": "duplicate_matches_confirmed",
+      "meanAbsShap": 0.0
+    },
+    {
+      "feature": "conflict_matches_confirmed",
+      "meanAbsShap": 0.0
+    }
+  ],
+  "classBalance": {
+    "MINIMAL": 20,
+    "LOW": 31,
+    "MODERATE": 863,
+    "HIGH": 37,
+    "CRITICAL": 5
+  },
+  "imbalanceHandling": "balanced class weights (LR, RF) and balanced sample weights (XGBoost), applied to training only",
+  "trainedAt": "2026-12-07T17:03:16.913924+00:00",
+  "version": "rule_surrogate-2026-12-07",
+  "caveats": [
+    "DEMONSTRATION ONLY. Labels come from PropIntel's own rule engine (RiskScore.riskLevel) over generated (synthetic) legal data, not from real outcomes.",
+    "The score therefore measures how well a model reproduces the rules, not real-world property risk. High accuracy is expected and proves nothing about reality.",
+    "Classes are very imbalanced; class/sample weights used. Rare classes have only a handful of examples in validation/test, so per-class figures and ROC-AUC are very noisy.",
+    "956 properties with a risk score; stratified split was possible for all classes, none merged or dropped.",
+    "Features are raw signals the rule engine also reads, so near-perfect agreement is likely."
+  ]
+}

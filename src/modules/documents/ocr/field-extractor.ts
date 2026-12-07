@@ -400,7 +400,7 @@ export function extractDate(text: string): { iso: string; snippet: string } | nu
   const results: { iso: string; snippet: string; near: boolean }[] = [];
 
   const numeric = /(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{4})/g;
-  const named = /(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})/g;
+  const named = /(\d{1,2})(?:st|nd|rd|th)?[\s\-\/.]+([A-Za-z]{3,9})\.?,?[\s\-\/.]*(\d{4})/g; // "21 March 2024", "12-Mar-2019"
 
   let m: RegExpExecArray | null;
   while ((m = numeric.exec(text))) {

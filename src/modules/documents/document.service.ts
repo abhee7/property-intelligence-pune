@@ -4,7 +4,9 @@ import { prisma } from "@/lib/db/client";
 import { getStorageProvider } from "@/lib/storage/storage";
 import { validateFileType, validateFileSize } from "@/lib/validation/document.schema";
 import type { DocumentSearchInput } from "@/lib/validation/document.schema";
-import { enqueueOcr, recoverStuckOcrJobs, type StoredExtraction } from "./ocr/ocr.service";
+import { enqueueOcr, recoverStuckOcrJobs, verifyExtraction, type StoredExtraction } from "./ocr/ocr.service";
+import { kindFromSlug } from "./ocr/field-extractor";
+import { effectiveFields, mergeCorrections, parseCorrections, type Corrections } from "./review";
 import { scheduleRiskRecompute } from "@/modules/risk/risk.service";
 
 // ─── Types ───
@@ -28,6 +30,10 @@ export interface DocumentRecord {
   ocrError: string | null;
   ocrText?: string | null; // detail view only
   extracted: StoredExtraction | null;
+  /** only the fields a reviewer changed; `extracted` is never overwritten */
+  correctedData: Corrections;
+  reviewStatus: "unreviewed" | "confirmed" | "corrected";
+  reviewedAt: Date | null;
   checksumSha256: string;
   documentType: { id: string; name: string; requiresOcr: boolean };
   uploader: { id: string; firstName: string; lastName: string };
@@ -55,6 +61,7 @@ function toRecord(row: any, withText = false): DocumentRecord {
     ...rest,
     fileSizeBytes: Number(row.fileSizeBytes),
     extracted,
+    correctedData: parseCorrections(row.correctedData),
     ...(withText ? { ocrText } : {}),
     ...(property ? { property: { id: property.id, title: property.title, surveyNumber: property.surveyNumber } } : {}),
   } as DocumentRecord;
@@ -229,6 +236,55 @@ export async function triggerOcr(tenantId: string, documentId: string): Promise<
     data: { ocrStatus: "PENDING", ocrError: null },
   });
   enqueueOcr(documentId);
+}
+
+/**
+ * Saves a reviewer's corrections / confirmation and re-checks the document against the property
+ * record using the effective fields. OCR is not re-run and extractedData's fields are untouched.
+ */
+export async function reviewDocument(
+  tenantId: string,
+  userId: string,
+  id: string,
+  input: { corrections?: Corrections; confirm?: boolean },
+): Promise<DocumentRecord> {
+  const row = await prisma.document.findFirst({
+    where: { id, deletedAt: null, property: { tenantId } },
+    include: { documentType: true, property: { include: { owner: true } } },
+  });
+  if (!row) throw new Error("Document not found");
+
+  let stored: StoredExtraction | null = null;
+  try {
+    const parsed = JSON.parse(row.extractedData || "{}");
+    if (parsed && parsed.fields) stored = parsed;
+  } catch {}
+  if (!stored) throw new Error("This document has not been read yet, so there is nothing to review");
+
+  const corrected = mergeCorrections(parseCorrections(row.correctedData), input.corrections ?? {});
+  const reviewed = Object.keys(corrected);
+
+  const verification = await verifyExtraction(
+    row.property,
+    { ...stored, fields: effectiveFields(stored.fields, corrected) },
+    kindFromSlug(row.documentType.slug),
+    stored.ocr?.confidence ?? row.ocrConfidence ?? 100,
+    reviewed,
+  );
+
+  await prisma.document.update({
+    where: { id },
+    data: {
+      correctedData: JSON.stringify(corrected),
+      reviewStatus: reviewed.length ? "corrected" : "confirmed",
+      reviewedBy: userId,
+      reviewedAt: new Date(),
+      extractedData: JSON.stringify({ ...stored, verification }),
+    },
+  });
+  scheduleRiskRecompute(tenantId, row.propertyId);
+
+  return (await getDocumentById(tenantId, id))!;
 }
 
 export async function getPropertyDocumentCompleteness(

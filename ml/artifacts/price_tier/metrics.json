@@ -1,0 +1,235 @@
+{
+  "kind": "price_tier",
+  "labelSource": "real",
+  "description": "Tier (low/fair/high) of a listing's asking rate per sq ft, from real Kaggle Pune listings, predicted from property attributes without using price.",
+  "classes": [
+    "low",
+    "fair",
+    "high"
+  ],
+  "split": {
+    "train": 492,
+    "validation": 164,
+    "test": 164,
+    "method": "stratified 60/20/20, seed 42"
+  },
+  "features": [
+    "locality",
+    "kind",
+    "furnishing",
+    "transaction",
+    "status",
+    "facing",
+    "ownership",
+    "bhk",
+    "carpet_area",
+    "floor_no",
+    "total_floors",
+    "bathrooms",
+    "balconies",
+    "parking_spaces"
+  ],
+  "models": [
+    {
+      "name": "logistic_regression",
+      "validation": {
+        "accuracy": 0.45121951219512196,
+        "precisionMacro": 0.4368195710929803,
+        "recallMacro": 0.4499438832772166,
+        "f1Macro": 0.4417324098423398,
+        "rocAucOvr": 0.6775054314809666
+      },
+      "test": {
+        "accuracy": 0.5,
+        "precisionMacro": 0.49729481045270524,
+        "recallMacro": 0.5001122334455668,
+        "f1Macro": 0.4985235155538679,
+        "rocAucOvr": 0.7118051050772763
+      },
+      "confusionMatrix": {
+        "labels": [
+          "low",
+          "fair",
+          "high"
+        ],
+        "matrix": [
+          [
+            33,
+            12,
+            10
+          ],
+          [
+            17,
+            21,
+            17
+          ],
+          [
+            7,
+            19,
+            28
+          ]
+        ]
+      }
+    },
+    {
+      "name": "random_forest",
+      "validation": {
+        "accuracy": 0.4695121951219512,
+        "precisionMacro": 0.4549884813042708,
+        "recallMacro": 0.4682379349046015,
+        "f1Macro": 0.4596448748991122,
+        "rocAucOvr": 0.6623752818706947
+      },
+      "test": {
+        "accuracy": 0.5609756097560976,
+        "precisionMacro": 0.5594164014891537,
+        "recallMacro": 0.5611672278338945,
+        "f1Macro": 0.5585475466749077,
+        "rocAucOvr": 0.7131179274910161
+      },
+      "confusionMatrix": {
+        "labels": [
+          "low",
+          "fair",
+          "high"
+        ],
+        "matrix": [
+          [
+            35,
+            9,
+            11
+          ],
+          [
+            18,
+            25,
+            12
+          ],
+          [
+            9,
+            13,
+            32
+          ]
+        ]
+      }
+    },
+    {
+      "name": "xgboost",
+      "validation": {
+        "accuracy": 0.5,
+        "precisionMacro": 0.4981684981684982,
+        "recallMacro": 0.4994388327721661,
+        "f1Macro": 0.4987251402345742,
+        "rocAucOvr": 0.6760165364140899
+      },
+      "test": {
+        "accuracy": 0.5121951219512195,
+        "precisionMacro": 0.5165975873801423,
+        "recallMacro": 0.5122334455667789,
+        "f1Macro": 0.5136719389592953,
+        "rocAucOvr": 0.7013576128255027
+      },
+      "confusionMatrix": {
+        "labels": [
+          "low",
+          "fair",
+          "high"
+        ],
+        "matrix": [
+          [
+            29,
+            17,
+            9
+          ],
+          [
+            15,
+            27,
+            13
+          ],
+          [
+            9,
+            17,
+            28
+          ]
+        ]
+      }
+    }
+  ],
+  "selected": "xgboost",
+  "selectionReason": "highest validation macro-F1",
+  "globalShap": [
+    {
+      "feature": "carpet_area",
+      "meanAbsShap": 0.47985002638633
+    },
+    {
+      "feature": "total_floors",
+      "meanAbsShap": 0.259727646303207
+    },
+    {
+      "feature": "locality",
+      "meanAbsShap": 0.22126377358287524
+    },
+    {
+      "feature": "floor_no",
+      "meanAbsShap": 0.15873292034631026
+    },
+    {
+      "feature": "facing",
+      "meanAbsShap": 0.15236460545264247
+    },
+    {
+      "feature": "balconies",
+      "meanAbsShap": 0.10455002580562084
+    },
+    {
+      "feature": "transaction",
+      "meanAbsShap": 0.08674090244673378
+    },
+    {
+      "feature": "bathrooms",
+      "meanAbsShap": 0.08003242418115081
+    },
+    {
+      "feature": "bhk",
+      "meanAbsShap": 0.06773842325243849
+    },
+    {
+      "feature": "furnishing",
+      "meanAbsShap": 0.06015637509530856
+    },
+    {
+      "feature": "kind",
+      "meanAbsShap": 0.059178679950062776
+    },
+    {
+      "feature": "ownership",
+      "meanAbsShap": 0.05539977063206725
+    },
+    {
+      "feature": "parking_spaces",
+      "meanAbsShap": 0.033331154551363186
+    },
+    {
+      "feature": "status",
+      "meanAbsShap": 0.0270081251761824
+    }
+  ],
+  "classBalance": {
+    "low": 274,
+    "fair": 273,
+    "high": 273
+  },
+  "imbalanceHandling": "none needed: class shares in train are within 2x of each other",
+  "trainedAt": "2026-12-07T17:03:15.087848+00:00",
+  "version": "price_tier-2026-12-07",
+  "caveats": [
+    "Labels are real: tiers of the listed rate per sq ft in a public Kaggle Pune listings dataset (asking prices, not registered sale prices).",
+    "Tier thresholds are the 1/3 and 2/3 quantiles of the TRAIN split's rate: low <= 8574, fair <= 11822, high above (Rs per sq ft).",
+    "Price and rate are not features. The split was stratified on a provisional tertile of the full data's rate (to balance the splits); labels, preprocessing and model choice use train-only information.",
+    "Dataset: 930 raw rows, 3 exact duplicate rows removed, 107 rows without a usable rate dropped, 820 rows used.",
+    "Listings are one portal snapshot for Pune; the model may not generalise to other cities, time periods or off-market properties.",
+    "Status is derived (under construction if a possession date is listed, otherwise ready to move); society name is not used (too many values).",
+    "A tier prediction is a reference point for asking price, not a valuation.",
+    "Predictions for listings in the training split are out-of-fold (5-fold CV inside the train split, same hyperparameters); validation/test listings use the final model; unseen properties use the final model. Reported metrics are unaffected."
+  ]
+}

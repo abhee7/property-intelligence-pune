@@ -256,3 +256,14 @@ describe("computeRisk — weights and narrative", () => {
     expect(computeRisk(inputs)).toEqual(computeRisk(inputs));
   });
 });
+
+describe("price model note", () => {
+  it("adds an evidence line without changing any score", () => {
+    const without = computeRisk(clean());
+    const withNote = computeRisk({ ...clean(), pricePrediction: { label: "high", note: "Price looks unusually high for the area" } });
+    expect(withNote.overallScore).toBe(without.overallScore);
+    expect(withNote.factors.map((f) => f.score)).toEqual(without.factors.map((f) => f.score));
+    expect(factor(withNote, "ownership").evidence.some((e) => e.includes("unusually high"))).toBe(true);
+    expect(factor(without, "ownership").evidence.some((e) => e.includes("Price model"))).toBe(false);
+  });
+});

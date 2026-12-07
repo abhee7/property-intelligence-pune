@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { CHART_STATUS } from "@/lib/chart-theme";
+import { CORRECTABLE_FIELDS } from "@/modules/documents/review";
 import {
   FileCheck,
   FileText,
@@ -46,6 +47,9 @@ interface DocRow {
   ocrText?: string | null;
   createdAt: string;
   processedAt: string | null;
+  correctedData?: Record<string, string | number>;
+  reviewStatus?: "unreviewed" | "confirmed" | "corrected";
+  reviewedAt?: string | null;
   documentType: { id: string; name: string };
   property?: { id: string; title: string; surveyNumber: string | null };
   extracted: null | {
@@ -131,6 +135,99 @@ function formatValue(field: string, v: string | number | null) {
   if (field === "amount" && typeof v === "number") return `₹${v.toLocaleString("en-IN")}`;
   if (field === "areaSqft" && typeof v === "number") return `${v.toLocaleString("en-IN")} sq ft`;
   return String(v);
+}
+
+const REVIEW_STYLE = {
+  unreviewed: { label: "Not reviewed", cls: "bg-white/[0.06] text-platinum/55" },
+  confirmed: { label: "Confirmed", cls: "bg-emerald-500/12 text-emerald-400" },
+  corrected: { label: "Corrected", cls: "bg-sky-500/12 text-sky-400" },
+} as const;
+
+// ─── Review: compare what was read with what a person says it should be ───
+
+function ReviewPanel({ doc, authFetch, onSaved }: { doc: DocRow; authFetch: (url: string, init?: RequestInit) => Promise<Response>; onSaved: (d: DocRow) => void }) {
+  const stored = doc.correctedData ?? {};
+  const initial = Object.fromEntries(CORRECTABLE_FIELDS.map((f) => [f, stored[f] != null ? String(stored[f]) : ""]));
+  const [draft, setDraft] = useState<Record<string, string>>(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const status = REVIEW_STYLE[doc.reviewStatus ?? "unreviewed"];
+  const changed = CORRECTABLE_FIELDS.filter((f) => draft[f].trim() !== initial[f]);
+
+  async function send(body: object) {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await authFetch(`/api/documents/${doc.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const json = await res.json();
+      if (!json.success) setError(json.error || "Couldn't save the review.");
+      else onSaved(json.data.document);
+    } catch (err: any) {
+      setError(err.message || "Network error.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-sora text-sm font-bold text-platinum">Review</h3>
+        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${status.cls}`}>{status.label}</span>
+      </div>
+      <p className="text-xs text-platinum/45">
+        OCR can misread. Type a value only where the document says something different. Leave a box empty to keep what was read.
+      </p>
+      <div className="pi-card divide-y divide-white/5">
+        {CORRECTABLE_FIELDS.map((f) => {
+          const read = doc.extracted?.fields[f];
+          return (
+            <label key={f} className="grid sm:grid-cols-[120px_1fr_1fr] gap-x-3 gap-y-1 px-3 py-2 text-xs items-center">
+              <span className="text-platinum/45">{FIELD_LABELS[f] || f}</span>
+              <span className="text-platinum/70 break-words">
+                <span className="text-[10px] text-platinum/35 block">Read as</span>
+                {formatValue(f, read ?? null)}
+              </span>
+              <input
+                value={draft[f]}
+                onChange={(e) => setDraft((d) => ({ ...d, [f]: e.target.value }))}
+                placeholder="Correct value"
+                aria-label={`Corrected ${FIELD_LABELS[f] || f}`}
+                className={`pi-input px-2.5 py-1.5 rounded-lg bg-transparent text-platinum placeholder-platinum/25 focus:outline-none ${stored[f] != null ? "ring-1 ring-sky-400/40" : ""}`}
+              />
+            </label>
+          );
+        })}
+      </div>
+      {error && (
+        <p className="text-xs text-rose-400 flex items-start gap-1.5">
+          <AlertTriangle className="w-4 h-4 flex-shrink-0" /> {error}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          onClick={() => send({ corrections: Object.fromEntries(changed.map((f) => [f, draft[f].trim()])) })}
+          disabled={busy || changed.length === 0}
+          className="pi-btn-primary inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold disabled:opacity-50"
+        >
+          {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Save corrections{changed.length ? ` (${changed.length})` : ""}
+        </button>
+        <button
+          onClick={() => send({ confirm: true })}
+          disabled={busy}
+          title="Mark the values above as checked, with no changes"
+          className="pi-btn-ghost inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-platinum/80 disabled:opacity-50"
+        >
+          <CheckCircle2 className="w-3.5 h-3.5" /> Confirm as read
+        </button>
+        {doc.reviewedAt && <span className="text-[11px] text-platinum/35">Reviewed {new Date(doc.reviewedAt).toLocaleString("en-IN")}</span>}
+      </div>
+    </section>
+  );
 }
 
 // ─── Page ───
@@ -702,6 +799,16 @@ export default function DocumentVerificationPage() {
                     </table>
                   </div>
                 </section>
+
+                <ReviewPanel
+                  key={`${selected.id}-${selected.reviewedAt ?? ""}`}
+                  doc={selected}
+                  authFetch={authFetch}
+                  onSaved={(d) => {
+                    setSelected(d);
+                    loadDocuments();
+                  }}
+                />
 
                 {/* All extracted fields */}
                 <section className="space-y-2">

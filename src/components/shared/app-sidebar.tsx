@@ -11,6 +11,7 @@ import {
   Map,
   ShieldAlert,
   FileCheck,
+  BrainCircuit,
   GitMerge,
   Scale,
   Newspaper,
@@ -60,6 +61,11 @@ const intelligenceNavItems: NavItem[] = [
     name: "Document Verification",
     icon: <FileCheck className="w-5 h-5" />,
     path: "/document-verification",
+  },
+  {
+    name: "ML Models",
+    icon: <BrainCircuit className="w-5 h-5" />,
+    path: "/ml-models",
   },
   {
     name: "Matching",

@@ -18,6 +18,8 @@ export interface FieldCheck {
   score: number | null;
   status: CheckStatus;
   note?: string;
+  /** true when a reviewer corrected this field, so the value is what a person read */
+  reviewed?: boolean;
   /** set when a Marathi value was compared with an English one through transliteration */
   transliteration?: { spellings: string[]; engine: "rules" | "claude" };
 }
@@ -167,6 +169,8 @@ export function verifyAgainstProperty(
   scanConfidence?: number,
   /** Claude's English spellings for Marathi values (optional — rule-based transliteration is always applied) */
   claudeSpellings?: TransliterationMap,
+  /** fields a reviewer corrected: never held back for scan quality, and marked `reviewed` */
+  reviewedFields: string[] = [],
 ): VerificationResult {
   const f = extraction.fields;
 
@@ -188,10 +192,13 @@ export function verifyAgainstProperty(
   if (scanConfidence !== undefined && scanConfidence < MIN_TRUSTED_CONFIDENCE) {
     checks = checks.map((c) => {
       if (c.status !== "mismatch" && c.status !== "partial") return c;
+      if (reviewedFields.includes(c.field)) return c; // a person has read this value
       heldBack++;
       return { ...c, status: "unverifiable" as const, score: null, note: `Scan quality too low (${Math.round(scanConfidence)}%) to trust this field — verify manually` };
     });
   }
+
+  if (reviewedFields.length) checks = checks.map((c) => (reviewedFields.includes(c.field) ? { ...c, reviewed: true } : c));
 
   const compared = checks.filter((c) => c.score !== null);
 
