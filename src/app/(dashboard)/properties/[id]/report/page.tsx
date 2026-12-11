@@ -168,7 +168,41 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
         )}
       </Section>
 
-      <Section title="News mentions">
+      <Section title="Location">
+        {r.location?.latitude == null ? (
+          <Empty text="This property has no map location yet." />
+        ) : (
+          <p className="text-xs text-platinum/70">
+            {Number(r.location.latitude).toFixed(5)}, {Number(r.location.longitude).toFixed(5)} ·{" "}
+            {r.location.source === "nominatim" ? `Looked up in OpenStreetMap${r.location.updatedAt ? ` on ${date(r.location.updatedAt)}` : ""}` : "Approximate (synthetic), not a surveyed position"}
+          </p>
+        )}
+      </Section>
+
+      <Section title="Market comparison">
+        {!r.market ? (
+          <Empty text="No market comparison: this property has no listed rate or locality in the dataset." />
+        ) : (
+          <div className="text-xs space-y-1.5">
+            <p className="text-amber-300/90">{r.market.caveat}</p>
+            <p className="text-platinum/70">
+              Median ₹{Math.round(r.market.stats.median).toLocaleString("en-IN")}/sq ft across {r.market.stats.count} comparable listings
+              {r.market.anomaly ? ` · statistical check: ${String(r.market.anomaly.label).replace(/_/g, " ")}` : ""}
+            </p>
+            {r.market.note && <p className="text-platinum/50">{r.market.note}</p>}
+            {r.market.mlView && <p className="text-platinum/50">ML price model (separate): {r.market.mlView.note || r.market.mlView.label}</p>}
+          </div>
+        )}
+      </Section>
+
+      <Section title="Official land records">
+        <p className="text-xs text-platinum/70">
+          Access request required. {r.officialLandRecords?.note}{" "}
+          {r.officialLandRecords?.accessUrl && <a className="underline" href={r.officialLandRecords.accessUrl} target="_blank" rel="noreferrer">Official portal</a>}
+        </p>
+      </Section>
+
+      <Section title="News mentions (generated sample data)">
         {r.news.length === 0 ? (
           <Empty text="No news articles mention this property." />
         ) : (

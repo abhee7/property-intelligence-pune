@@ -42,23 +42,24 @@ def tier_of(rate, th):
     return "low" if rate <= th["low_max"] else "fair" if rate <= th["fair_max"] else "high"
 
 
-def price_note(label, props, th):
-    """props: dict with price, areaSqft, metadata."""
+ANOMALY = {0: "in_line", 1: "somewhat_unusual", 2: "far_from"}
+
+
+def price_check(label, props, th):
+    """Returns (note, anomaly). anomaly is in_line | somewhat_unusual | far_from, or None when no rate is available."""
     m = props["metadata"]
     rate = m.get("ratePerSqft")
     basis = "listed rate"
     if not rate and props.get("price") and props.get("areaSqft"):
         rate, basis = props["price"] / props["areaSqft"], "price / area"
     if not rate:
-        return f"Predicted tier {label}; no listed price or rate to compare against."
+        return f"Predicted tier {label}; no listed price or rate to compare against.", None
     actual = tier_of(rate, th)
     gap = abs(C.PT_CLASSES.index(label) - C.PT_CLASSES.index(actual))
     base = f" (predicted {label}, listed {actual}; {basis} Rs {rate:,.0f}/sq ft)"
-    if gap == 2:
-        return "Listed price is far from what similar listings cost" + base
-    if gap == 1:
-        return "Listed price is somewhat unusual compared with similar listings" + base
-    return "Listed price is in line with similar listings" + base
+    text = {2: "Listed price is far from what similar listings cost", 1: "Listed price is somewhat unusual compared with similar listings",
+            0: "Listed price is in line with similar listings"}[gap]
+    return text + base, ANOMALY[gap]
 
 
 def upsert(con, tenant, pid, art, label, proba, expl, feats, note):
@@ -109,7 +110,9 @@ def main():
             feats = {k: _py(v) for k, v in X.iloc[n].items()}
             if basis:
                 feats["basis"] = basis
-            note = notes(label, byid[pid]) if notes else None
+            note, anomaly = notes(label, byid[pid]) if notes else (None, None)
+            if notes:
+                feats["anomaly"] = anomaly
             upsert(con, byid[pid]["tenantId"], pid, art, label, pr, expl[n], feats, note)
             preds.append({"propertyId": pid, "modelKind": art["kind"], "modelName": art["modelName"], "modelVersion": art["version"],
                           "label": label, "probabilities": pr, "explanation": expl[n], "features": feats, "note": note})
@@ -129,7 +132,7 @@ def main():
                 groups.setdefault((b, f), []).append(i)
             for (b, f), gid in groups.items():
                 pipe = art["folds"][f] if b == "out_of_fold" else art["pipeline"]
-                finish(art, gid, X.loc[gid], lambda label, r: price_note(label, r, art["thresholds"]), pipe=pipe, basis=b)
+                finish(art, gid, X.loc[gid], lambda label, r: price_check(label, r, art["thresholds"]), pipe=pipe, basis=b)
     if "rule_surrogate" in arts:
         df = C.surrogate_frame(a.db)
         df = df[df["propertyId"].isin(byid)].reset_index(drop=True)

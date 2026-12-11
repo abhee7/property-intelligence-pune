@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { RiskBadge } from "@/components/ui/risk-badge";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Map, MapPin, Search, ShieldAlert, Eye, Loader2 } from "lucide-react";
+import { LocatePanel } from "@/components/intel/locate-panel";
 
 // Dynamic import for Leaflet map component
 const PropertyMap = dynamic(() => import("@/components/shared/property-map"), {
@@ -26,8 +27,7 @@ export default function PropertyMapPage() {
   const [search, setSearch] = useState("");
   const [riskFilter, setRiskFilter] = useState("All");
 
-  useEffect(() => {
-    async function fetchProperties() {
+  const fetchProperties = useCallback(async () => {
       try {
         const token = getAccessToken();
         const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
@@ -43,17 +43,20 @@ export default function PropertyMapPage() {
           totalPages = data.data?.pagination?.totalPages ?? 1;
           page++;
         } while (page <= totalPages && page <= 50);
-        setProperties(all);
-        setSelectedProperty(all[0] ?? null);
+        // coordinates and their source come from /api/geo/points
+        const pr = await fetch("/api/geo/points", { headers });
+        const pj = await pr.json();
+        const byId: Record<string, any> = Object.fromEntries((pj.data?.points ?? []).map((x: any) => [x.id, x]));
+        setProperties(all.map((p) => ({ ...p, address: { ...p.address, ...(byId[p.id] ?? {}) } })));
+        setSelectedProperty((cur: any) => (cur ? all.find((p) => p.id === cur.id) ?? all[0] : all[0]) ?? null);
       } catch (err) {
         console.error("Map properties load error:", err);
       }
-    }
-
-    fetchProperties();
   }, [getAccessToken]);
 
-  const filteredProperties = properties.filter((p) => {
+  useEffect(() => { fetchProperties(); }, [fetchProperties]);
+
+  const filteredProperties = useMemo(() => properties.filter((p) => {
     if (search && !p.title?.toLowerCase().includes(search.toLowerCase()) && !p.surveyNumber?.toLowerCase().includes(search.toLowerCase())) {
       return false;
     }
@@ -61,7 +64,8 @@ export default function PropertyMapPage() {
       return false;
     }
     return true;
-  });
+  }), [properties, search, riskFilter]);
+  const unplaced = filteredProperties.filter((p) => p.address?.latitude == null || p.address?.longitude == null);
 
   return (
     <div className="space-y-6">
@@ -75,7 +79,7 @@ export default function PropertyMapPage() {
             Interactive Property GIS Map
           </h1>
           <p className="text-xs text-platinum/45 mt-1">
-            Geospatial intelligence and risk overlay across Pune district
+            Risk overlay by location. Pins drawn dashed are approximate (synthetic) positions near the locality centre; use Locate on map to place a property from OpenStreetMap.
           </p>
         </div>
       </div>
@@ -115,6 +119,7 @@ export default function PropertyMapPage() {
         <div className="pi-card lg:col-span-2 overflow-hidden p-0">
           <PropertyMap
             properties={filteredProperties}
+            selectedId={selectedProperty?.id}
             onSelectProperty={(p: any) => setSelectedProperty(p)}
           />
         </div>
@@ -175,6 +180,17 @@ export default function PropertyMapPage() {
           </div>
 
           {selectedProperty && (
+            <div className="space-y-3">
+              <LocatePanel
+                key={selectedProperty.id}
+                propertyId={selectedProperty.id}
+                current={selectedProperty.address && { latitude: selectedProperty.address.latitude ?? null, longitude: selectedProperty.address.longitude ?? null, geoSource: selectedProperty.address.geoSource ?? "synthetic", geoUpdatedAt: selectedProperty.address.geoUpdatedAt ?? null }}
+                onSaved={fetchProperties}
+              />
+            </div>
+          )}
+
+          {selectedProperty && (
             <Link
               href={`/properties/${selectedProperty.id}`}
               className="pi-btn-primary w-full flex items-center justify-center gap-2 py-2.5 rounded-xl font-sora font-bold text-xs uppercase tracking-wider"
@@ -184,6 +200,20 @@ export default function PropertyMapPage() {
           )}
         </div>
       </div>
+
+      {unplaced.length > 0 && (
+        <details className="pi-card p-4">
+          <summary className="cursor-pointer text-xs font-bold text-platinum/80">No location yet ({unplaced.length})</summary>
+          <p className="text-[11px] text-platinum/45 mt-2">These properties have no coordinates, so they are not drawn. Select one and use Locate on map.</p>
+          <ul className="mt-2 grid sm:grid-cols-2 gap-x-6 gap-y-1 max-h-48 overflow-y-auto text-xs">
+            {unplaced.map((p) => (
+              <li key={p.id}>
+                <button onClick={() => setSelectedProperty(p)} className="text-left text-platinum/65 hover:text-platinum truncate w-full">{p.title}</button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }

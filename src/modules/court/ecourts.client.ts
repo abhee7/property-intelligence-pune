@@ -1,8 +1,8 @@
 // src/modules/court/ecourts.client.ts
 //
 // Thin client for the eCourtsIndia partner API (https://webapi.ecourtsindia.com).
-// Auth is a Bearer key (ECOURTS_API_KEY). Calls are billed per use (about ₹0.60 for a search that
-// returns results, ₹1.50 for a case detail), so the app only calls it when a person asks for it.
+// Auth is a Bearer key (ECOURTS_API_KEY). Calls are billed per use (about ₹0.60 for a search, including one that
+// returns nothing, and ₹1.50 for a case detail), so the app only calls it when a person asks for it.
 
 export interface LiveCaseSummary {
   cnr: string;
@@ -25,20 +25,42 @@ export interface LiveCaseDetail extends LiveCaseSummary {
   orders: { date: string | null; type: string; url: string | null; interim: boolean }[];
 }
 
+import { recordProviderRun } from "@/lib/providers/health";
+
 export class EcourtsError extends Error {
   constructor(message: string, readonly code: "not_configured" | "auth" | "not_found" | "rate_limited" | "api" | "network") {
     super(message);
   }
 }
 
-const BASE = () => (process.env.ECOURTS_API_BASE || "https://webapi.ecourtsindia.com").replace(/\/+$/, "");
+const BASE = () => (process.env.ECOURTS_API_BASE || process.env.ECOURTS_API_BASE_URL || "https://webapi.ecourtsindia.com").replace(/\/+$/, "");
 const TIMEOUT_MS = 30_000;
 
+export function isEcourtsSwitchedOff(): boolean {
+  return process.env.ENABLE_ECOURTS?.trim().toLowerCase() === "false";
+}
+
 export function isEcourtsConfigured(): boolean {
+  if (isEcourtsSwitchedOff()) return false;
   return !!process.env.ECOURTS_API_KEY?.trim();
 }
 
+/** Every real (billed) call leaves a ProviderRun row, so the integrations page only shows Connected after one worked. */
 async function call(path: string, params?: Record<string, string | number | string[] | undefined>): Promise<any> {
+  const started = Date.now();
+  try {
+    const json = await rawCall(path, params);
+    await recordProviderRun({ provider: "ecourtsindia", ok: true, records: Array.isArray(json?.data?.results) ? json.data.results.length : 1, durationMs: Date.now() - started });
+    return json;
+  } catch (e: any) {
+    if (e instanceof EcourtsError && e.code !== "not_configured") {
+      await recordProviderRun({ provider: "ecourtsindia", ok: e.code === "not_found", error: e.message, durationMs: Date.now() - started });
+    }
+    throw e;
+  }
+}
+
+async function rawCall(path: string, params?: Record<string, string | number | string[] | undefined>): Promise<any> {
   const key = process.env.ECOURTS_API_KEY?.trim();
   if (!key) throw new EcourtsError("The eCourts key (ECOURTS_API_KEY) is not set.", "not_configured");
 

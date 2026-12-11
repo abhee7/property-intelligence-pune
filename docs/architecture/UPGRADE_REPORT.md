@@ -42,13 +42,13 @@ The schema, the shared contracts and the final integration were done centrally.
 - **Top SHAP features:** carpet area, total floors, locality.
 - **What it means:** about 51% accuracy on three balanced classes, where chance is 33%. The model is useful as a hint, not as a valuation.
 
-**Rule surrogate** (labels come from the rule engine). 956 properties, split 573 / 191 / 192. Class counts: MINIMAL 20, LOW 31, MODERATE 863, HIGH 37, CRITICAL 5.
+**Rule surrogate** (labels come from the rule engine). 956 properties, split 573 / 191 / 192. Class counts: MINIMAL 20, LOW 31, MODERATE 863, HIGH 35, CRITICAL 7. Figures below are from the retrain on 7 December 2026, after the risk labels in the database had changed.
 
 | Model | Val accuracy | Val macro-F1 | Test accuracy | Test macro-F1 |
 |---|---|---|---|---|
-| **Logistic regression (selected)** | 0.984 | 0.933 | 1.000 | 1.000 |
-| Random forest | 0.984 | 0.930 | 1.000 | 1.000 |
-| XGBoost | 0.984 | 0.930 | 1.000 | 1.000 |
+| **Logistic regression (selected)** | 0.990 | 0.946 | 0.990 | 0.775 |
+| Random forest | 0.984 | 0.930 | 0.990 | 0.775 |
+| XGBoost | 0.984 | 0.930 | 0.990 | 0.775 |
 
 Near-perfect scores are expected, because the features are the signals the rules read. These scores are not evidence of predictive power.
 

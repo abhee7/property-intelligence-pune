@@ -12,7 +12,14 @@ import {
 } from "@/lib/chart-theme";
 import { ErrorNote, Loading, useAuthedGet } from "@/components/intel/panels";
 
+interface ClassRow {
+  precision: number;
+  recall: number;
+  f1: number;
+  support: number;
+}
 interface Metrics {
+  perClass?: Record<string, ClassRow>;
   accuracy: number;
   f1Macro: number;
   rocAucOvr: number;
@@ -38,6 +45,14 @@ interface KindMetrics {
   trainedAt: string;
   version: string;
   caveats: string[];
+}
+
+interface Eda {
+  rows: { raw: number; duplicatesRemoved: number; noUsableRateDropped: number; afterRateFilter: number };
+  ratePerSqft: { mean: number; quantiles: Record<string, number> };
+  topLocalities: { value: string; count: number }[];
+  localityCount: number;
+  correlationWithRate: Record<string, number | null>;
 }
 
 const tooltipProps = {
@@ -117,6 +132,88 @@ function MetricsTable({ m }: { m: KindMetrics }) {
   );
 }
 
+function PerClassTable({ model }: { model: ModelResult }) {
+  return (
+    <div className="space-y-4">
+      {(["validation", "test"] as const).map((sp) => {
+        const pc = model[sp].perClass;
+        if (!pc) return null;
+        return (
+          <div key={sp} className="overflow-x-auto">
+            <h4 className="text-xs font-bold text-platinum/70 mb-1 capitalize">{sp} split</h4>
+            <table className="w-full text-xs text-left">
+              <thead>
+                <tr className="text-platinum/40">
+                  <th className="py-1 pr-3 font-bold">Class</th>
+                  {["Precision", "Recall", "F1", "Support"].map((h) => <th key={h} className="py-1 px-2 font-semibold text-right">{h}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(pc).map(([c, r]) => (
+                  <tr key={c} className={`border-t border-white/[0.06] ${c.endsWith("avg") ? "text-platinum/50" : "text-platinum/80"}`}>
+                    <td className="py-1.5 pr-3 font-semibold capitalize">{c.toLowerCase()}</td>
+                    <td className="py-1.5 px-2 text-right font-mono tabular-nums">{f3(r.precision)}</td>
+                    <td className="py-1.5 px-2 text-right font-mono tabular-nums">{f3(r.recall)}</td>
+                    <td className="py-1.5 px-2 text-right font-mono tabular-nums">{f3(r.f1)}</td>
+                    <td className="py-1.5 px-2 text-right font-mono tabular-nums">{r.support}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function EdaSection({ eda }: { eda: Eda }) {
+  const q = eda.ratePerSqft.quantiles;
+  const dist = ["p5", "p25", "p50", "p75", "p95"].map((k) => ({ q: k.replace("p", "P"), rate: Math.round(q[k]) }));
+  const locs = eda.topLocalities.slice(0, 10).map((d) => ({ locality: d.value, count: d.count }));
+  const corr = Object.entries(eda.correlationWithRate).filter(([, v]) => v !== null) as [string, number][];
+  return (
+    <Block title="Data exploration (listings used for training)">
+      <p className="text-xs text-platinum/60">
+        {eda.rows.raw} raw rows, {eda.rows.duplicatesRemoved} duplicates and {eda.rows.noUsableRateDropped} without a usable rate removed, {eda.rows.afterRateFilter} used. Median rate Rs {Math.round(q.p50).toLocaleString("en-IN")} per sq ft.
+      </p>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div>
+          <h4 className="text-xs font-bold text-platinum/70 mb-2">Rate per sq ft (Rs) at selected percentiles</h4>
+          <div className="h-52" role="img" aria-label="Bar chart of rate per square foot percentiles">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={dist} margin={{ top: 4, right: 8, left: 4, bottom: 0 }}>
+                <CartesianGrid stroke={CHART_INK.grid} vertical={false} />
+                <XAxis dataKey="q" tick={{ fill: CHART_INK.secondary, fontSize: 11 }} axisLine={{ stroke: CHART_INK.axis }} tickLine={false} />
+                <YAxis tick={{ fill: CHART_INK.muted, fontSize: 11 }} axisLine={false} tickLine={false} />
+                <Tooltip {...tooltipProps} formatter={(v: number) => [v.toLocaleString("en-IN"), "Rs per sq ft"]} />
+                <Bar dataKey="rate" fill={CHART_SERIES[0]} radius={[3, 3, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+        <div>
+          <h4 className="text-xs font-bold text-platinum/70 mb-2">Listings per locality (top 10 of {eda.localityCount})</h4>
+          <div style={{ height: locs.length * 24 + 24 }} role="img" aria-label="Bar chart of listings per locality">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={locs} layout="vertical" margin={{ top: 0, right: 16, left: 0, bottom: 0 }}>
+                <CartesianGrid stroke={CHART_INK.grid} horizontal={false} />
+                <XAxis type="number" tick={{ fill: CHART_INK.muted, fontSize: 11 }} axisLine={false} tickLine={false} />
+                <YAxis type="category" dataKey="locality" width={120} tick={{ fill: CHART_INK.secondary, fontSize: 11 }} axisLine={false} tickLine={false} />
+                <Tooltip {...tooltipProps} formatter={(v: number) => [v, "Listings"]} />
+                <Bar dataKey="count" fill={CHART_SERIES[1]} radius={[0, 3, 3, 0]} barSize={12} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+      <p className="text-[11px] text-platinum/40">
+        Correlation with rate: {corr.map(([k, v]) => `${humanize(k)} ${v.toFixed(2)}`).join(", ")}.
+      </p>
+    </Block>
+  );
+}
+
 function ConfusionHeatmap({ cm }: { cm: ModelResult["confusionMatrix"] }) {
   const { labels, matrix } = cm;
   return (
@@ -186,7 +283,7 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-function KindSection({ m, title, subtitle, icon, demo }: { m: KindMetrics | undefined; title: string; subtitle: string; icon: React.ReactNode; demo?: boolean }) {
+function KindSection({ m, eda, title, subtitle, icon, demo }: { m: KindMetrics | undefined; eda?: Eda | null; title: string; subtitle: string; icon: React.ReactNode; demo?: boolean }) {
   return (
     <section className="space-y-4">
       <div className="flex items-center gap-3">
@@ -243,6 +340,10 @@ function KindSection({ m, title, subtitle, icon, demo }: { m: KindMetrics | unde
             <MetricsTable m={m} />
           </Block>
 
+          <Block title={`Per-class precision, recall and F1 · ${modelName(m.selected)}`}>
+            <PerClassTable model={m.models.find((x) => x.name === m.selected) ?? m.models[0]} />
+          </Block>
+
           <div className="grid gap-8 lg:grid-cols-2">
             <Block title={`Test confusion matrix · ${modelName(m.selected)}`}>
               <ConfusionHeatmap cm={m.models.find((x) => x.name === m.selected)?.confusionMatrix ?? m.models[0].confusionMatrix} />
@@ -252,6 +353,8 @@ function KindSection({ m, title, subtitle, icon, demo }: { m: KindMetrics | unde
               <p className="text-[11px] text-platinum/40">Average size of each feature&apos;s effect on predictions. Bigger means more influence.</p>
             </Block>
           </div>
+
+          {eda && <EdaSection eda={eda} />}
 
           <Block title="Caveats">
             <ul className="space-y-1.5 text-xs text-platinum/65 list-disc pl-4 leading-relaxed">
@@ -268,7 +371,7 @@ function KindSection({ m, title, subtitle, icon, demo }: { m: KindMetrics | unde
 }
 
 export default function MlModelsPage() {
-  const { data, error, loading } = useAuthedGet<{ models: { price_tier?: KindMetrics; rule_surrogate?: KindMetrics } }>("/api/ml/models");
+  const { data, error, loading } = useAuthedGet<{ models: { price_tier?: KindMetrics; rule_surrogate?: KindMetrics }; eda?: Eda | null }>("/api/ml/models");
 
   return (
     <div className="space-y-8">
@@ -290,7 +393,7 @@ export default function MlModelsPage() {
         <div className="pi-card p-8 text-center text-xs text-platinum/50">No models have been trained yet.</div>
       ) : (
         <>
-          <KindSection m={data.models.price_tier} title="Price tier — trained on real Kaggle prices" subtitle="Predicts whether a listing's asking rate is low, fair or high" icon={<Database className="w-5 h-5" />} />
+          <KindSection m={data.models.price_tier} eda={data.eda} title="Price tier — trained on real Kaggle prices" subtitle="Predicts whether a listing's asking rate is low, fair or high" icon={<Database className="w-5 h-5" />} />
           <KindSection m={data.models.rule_surrogate} title="Rule surrogate — demonstration only" subtitle="Copies the rule engine's risk level" icon={<FlaskConical className="w-5 h-5" />} demo />
         </>
       )}

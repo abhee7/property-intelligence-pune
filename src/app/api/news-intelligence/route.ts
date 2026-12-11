@@ -18,8 +18,8 @@ export async function GET(request: NextRequest) {
     if (q) {
       where.article = {
         OR: [
-          { headline: { contains: q, mode: "insensitive" } },
-          { summary: { contains: q, mode: "insensitive" } },
+          { headline: { contains: q } },
+          { summary: { contains: q } },
         ],
       };
     }

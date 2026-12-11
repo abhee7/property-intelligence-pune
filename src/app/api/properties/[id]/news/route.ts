@@ -11,7 +11,7 @@ export async function GET(request: NextRequest, { params }: Params) {
 
   try {
     const mentions = await prisma.newspaperPropertyMention.findMany({
-      where: { propertyId: id },
+      where: { propertyId: id, tenantId: auth.tenantId },
       include: {
         article: {
           include: {

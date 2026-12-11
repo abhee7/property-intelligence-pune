@@ -11,7 +11,7 @@ export async function GET(request: NextRequest, { params }: Params) {
 
   try {
     const documents = await prisma.document.findMany({
-      where: { propertyId: id, deletedAt: null },
+      where: { propertyId: id, deletedAt: null, property: { tenantId: auth.tenantId } },
       include: {
         documentType: { select: { name: true, requiresOcr: true } },
         uploader: { select: { firstName: true, lastName: true } },

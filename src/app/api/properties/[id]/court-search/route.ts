@@ -5,12 +5,15 @@
 
 import { NextRequest } from "next/server";
 import { authenticate, apiSuccess, apiError } from "@/lib/auth/middleware";
-import { EcourtsError, isEcourtsConfigured } from "@/modules/court/ecourts.client";
+import { EcourtsError, isEcourtsConfigured, isEcourtsSwitchedOff } from "@/modules/court/ecourts.client";
 import { linkCaseToProperty, lookupForProperty } from "@/modules/court/court-lookup.service";
 
 interface Params { params: Promise<{ id: string }> }
 
 const STATUS: Record<EcourtsError["code"], number> = { not_configured: 503, auth: 502, not_found: 404, rate_limited: 429, api: 502, network: 504 };
+
+const notSetUp = () =>
+  apiError(isEcourtsSwitchedOff() ? "Live court records are switched off (ENABLE_ECOURTS=false)." : "Live court records aren't set up — add ECOURTS_API_KEY to .env.", 503);
 
 function fail(error: any) {
   if (error instanceof EcourtsError) return apiError(error.message, STATUS[error.code]);
@@ -20,10 +23,10 @@ function fail(error: any) {
 }
 
 export async function GET(request: NextRequest, { params }: Params) {
-  const auth = authenticate(request);
+  const auth = authenticate(request, { requiredPermission: { resource: "properties", action: "update" } }); // billed search
   if (auth instanceof Response) return auth;
   const { id } = await params;
-  if (!isEcourtsConfigured()) return apiError("Live court records aren't set up — add ECOURTS_API_KEY to .env.", 503);
+  if (!isEcourtsConfigured()) return notSetUp();
 
   try {
     const sp = request.nextUrl.searchParams;
@@ -38,7 +41,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   const auth = authenticate(request, { requiredPermission: { resource: "properties", action: "update" } });
   if (auth instanceof Response) return auth;
   const { id } = await params;
-  if (!isEcourtsConfigured()) return apiError("Live court records aren't set up — add ECOURTS_API_KEY to .env.", 503);
+  if (!isEcourtsConfigured()) return notSetUp();
 
   try {
     const body = await request.json().catch(() => ({}));

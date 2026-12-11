@@ -115,6 +115,8 @@ model Address {
   country    String  @default("IN")
   latitude   Float?
   longitude  Float?
+  geoSource  String    @default("synthetic") // synthetic | nominatim | manual
+  geoUpdatedAt DateTime?
   properties Property[]
 }
 
@@ -476,4 +478,27 @@ model MlPrediction {
   property Property @relation(fields: [propertyId], references: [id])
   @@unique([propertyId, modelKind])
   @@index([tenantId, modelKind])
+}
+
+// External-provider call log (health page) and response cache
+model ProviderRun {
+  id         String   @id @default(cuid())
+  provider   String
+  ok         Boolean
+  records    Int      @default(0)
+  error      String?
+  durationMs Int?
+  createdAt  DateTime @default(now())
+
+  @@index([provider, createdAt])
+}
+
+model ExternalCache {
+  key       String   @id
+  provider  String
+  value     String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([provider, expiresAt])
 }

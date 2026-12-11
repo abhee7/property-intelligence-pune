@@ -5,7 +5,7 @@
 - **Source:** Kaggle, `shubham001official/pune-real-estate-listings-dataset`
   (https://www.kaggle.com/datasets/shubham001official/pune-real-estate-listings-dataset)
 - **Re-download:** `python scripts/download-pune-dataset.py` (`pip install kagglehub`; no login needed)
-- **Licence:** not recorded here — check the licence on the Kaggle page before redistributing the file.
+- **Licence:** Apache 2.0, as declared by the Kaggle uploader. The listings were scraped from property portals, so treat them as a historical snapshot of asking prices (see data/SOURCES.md).
 
 ## What is real, and what is generated
 

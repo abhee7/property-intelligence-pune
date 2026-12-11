@@ -46,6 +46,8 @@ const DOC_TYPES = [
   { id:"dt-tax", name:"Property tax receipt", slug:"tax-receipt", requiresOcr:true, isMandatory:false },
   { id:"dt-sale", name:"Sale deed", slug:"sale-deed", requiresOcr:true, isMandatory:false },
   { id:"dt-photo", name:"Site photographs", slug:"site-photo", requiresOcr:false, isMandatory:false },
+  { id:"dt-8a", name:"8A extract", slug:"8a-extract", requiresOcr:true, isMandatory:false },
+  { id:"dt-property-card", name:"Property card", slug:"property-card", requiresOcr:true, isMandatory:false },
 ];
 const STATUSES = ["DRAFT","LISTED","UNDER_VERIFICATION","VERIFIED","FLAGGED"];
 const RISK_LEVELS = ["MINIMAL","LOW","MODERATE","HIGH","CRITICAL"];

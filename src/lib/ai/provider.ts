@@ -9,6 +9,7 @@
 
 import { callClaude, getAiConfig, type AiCall, type AiConfig, type AiResult, type ClaudeClientLike } from "./claude";
 import { callGemini, type GeminiClientLike } from "./gemini";
+import { recordProviderRun } from "@/lib/providers/health";
 
 export interface AiDeps {
   /** test seams: a fake client for the provider that will be used */
@@ -19,8 +20,18 @@ export interface AiDeps {
 
 export async function callAi<T>(call: AiCall<T>, deps: AiDeps = {}): Promise<AiResult<T>> {
   const config = deps.config ?? getAiConfig();
-  if (config.provider === "gemini") return callGemini(call, { client: deps.geminiClient, config });
-  return callClaude(call, { client: deps.client, config });
+  const real = !deps.client && !deps.geminiClient; // test fakes are not real calls
+  const started = Date.now();
+  try {
+    const result = config.provider === "gemini"
+      ? await callGemini(call, { client: deps.geminiClient, config })
+      : await callClaude(call, { client: deps.client, config });
+    if (real) void recordProviderRun({ provider: "ai-provider", ok: true, records: 1, durationMs: Date.now() - started });
+    return result;
+  } catch (err: any) {
+    if (real) void recordProviderRun({ provider: "ai-provider", ok: false, error: String(err?.message ?? err).slice(0, 200), durationMs: Date.now() - started });
+    throw err;
+  }
 }
 
 /** "Claude (claude-opus-5-5)" / "Gemini (gemini-2.5-flash)" — for logs and scripts. */

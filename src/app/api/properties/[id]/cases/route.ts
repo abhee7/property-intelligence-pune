@@ -11,7 +11,7 @@ export async function GET(request: NextRequest, { params }: Params) {
 
   try {
     const links = await prisma.courtCasePropertyLink.findMany({
-      where: { propertyId: id },
+      where: { propertyId: id, property: { tenantId: auth.tenantId } },
       include: {
         courtCase: {
           include: {

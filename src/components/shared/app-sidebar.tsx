@@ -23,6 +23,9 @@ import {
   ChevronDown,
   MoreHorizontal,
   Zap,
+  Landmark,
+  TrendingUp,
+  Activity,
 } from "lucide-react";
 
 export type NavItem = {
@@ -63,6 +66,16 @@ const intelligenceNavItems: NavItem[] = [
     path: "/document-verification",
   },
   {
+    name: "Land Records",
+    icon: <Landmark className="w-5 h-5" />,
+    path: "/land-records",
+  },
+  {
+    name: "Market Analysis",
+    icon: <TrendingUp className="w-5 h-5" />,
+    path: "/market",
+  },
+  {
     name: "ML Models",
     icon: <BrainCircuit className="w-5 h-5" />,
     path: "/ml-models",
@@ -101,6 +114,12 @@ const managementNavItems: NavItem[] = [
     name: "Users",
     icon: <Users className="w-5 h-5" />,
     path: "/management/users",
+    adminOnly: true,
+  },
+  {
+    name: "Integration Status",
+    icon: <Activity className="w-5 h-5" />,
+    path: "/integrations",
     adminOnly: true,
   },
 ];

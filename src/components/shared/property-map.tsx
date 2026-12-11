@@ -12,6 +12,9 @@ export interface MapMarker {
   color?: string;
   riskLevel?: string;
   price?: string;
+  /** synthetic | nominatim | manual; synthetic points are approximate and drawn as such */
+  geoSource?: string;
+  geoUpdatedAt?: string | null;
   onClick?: () => void;
 }
 
@@ -35,6 +38,9 @@ const RISK_COLORS: Record<string, string> = {
   CRITICAL: "#ef4444",
 };
 
+const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const isApprox = (m: MapMarker) => (m.geoSource ?? "synthetic") === "synthetic";
+
 export default function PropertyMap({
   markers: explicitMarkers,
   properties,
@@ -51,15 +57,20 @@ export default function PropertyMap({
   const [loaded, setLoaded] = useState(false);
 
   // Convert properties to markers if passed
-  const markers: MapMarker[] = explicitMarkers || (properties || []).map((p) => ({
-    id: p.id,
-    lat: p.address?.latitude || 18.52 + (Math.random() - 0.5) * 0.1,
-    lng: p.address?.longitude || 73.85 + (Math.random() - 0.5) * 0.1,
-    title: p.title,
-    subtitle: `${p.metadata?.village || p.address?.city || "Pune"} | S.# ${p.surveyNumber || "N/A"}`,
-    riskLevel: p.riskScore?.riskLevel || "LOW",
-    price: p.price ? `₹${(p.price / 100000).toFixed(1)} L` : "",
-  }));
+  // properties without coordinates are not drawn; the page lists them as "no location yet"
+  const markers: MapMarker[] = explicitMarkers || (properties || [])
+    .filter((p) => p.address?.latitude != null && p.address?.longitude != null)
+    .map((p) => ({
+      id: p.id,
+      lat: p.address.latitude,
+      lng: p.address.longitude,
+      title: p.title,
+      subtitle: `${p.metadata?.village || p.address?.city || "Pune"} | S.# ${p.surveyNumber || "N/A"}`,
+      riskLevel: p.riskScore?.riskLevel || "LOW",
+      price: p.price ? `₹${(p.price / 100000).toFixed(1)} L` : "",
+      geoSource: p.address.geoSource,
+      geoUpdatedAt: p.address.geoUpdatedAt,
+    }));
 
   const mapCenter: LatLngTuple = center || (() => {
     if (markers.length === 0) return [18.52, 73.85] as LatLngTuple;
@@ -132,22 +143,30 @@ export default function PropertyMap({
         const isSelected = m.id === selectedId;
         const size = isSelected ? 14 : 10;
 
+        const approx = isApprox(m);
+        // approximate (synthetic) points are hollow and dashed; located ones are solid
         const circleMarker = L.circleMarker([m.lat, m.lng], {
           radius: size,
           fillColor: color,
-          fillOpacity: isSelected ? 0.9 : 0.7,
+          fillOpacity: approx ? 0.18 : isSelected ? 0.9 : 0.75,
           color: isSelected ? "#ffffff" : color,
-          weight: isSelected ? 3 : 1.5,
+          weight: isSelected ? 3 : approx ? 1.5 : 2,
+          dashArray: approx ? "3 3" : undefined,
           opacity: 1,
         });
 
         const popupHtml = `
           <div style="font-family:system-ui,-apple-system,sans-serif;min-width:180px;">
-            <div style="font-weight:600;font-size:14px;margin-bottom:4px;color:#1a1a1a;">${m.title}</div>
-            ${m.subtitle ? `<div style="font-size:12px;color:#666;margin-bottom:6px;">${m.subtitle}</div>` : ""}
+            <div style="font-weight:600;font-size:14px;margin-bottom:4px;color:#1a1a1a;">${esc(m.title)}</div>
+            ${m.subtitle ? `<div style="font-size:12px;color:#666;margin-bottom:6px;">${esc(m.subtitle)}</div>` : ""}
             <div style="display:flex;gap:8px;align-items:center;">
               ${m.riskLevel ? `<span style="font-size:11px;padding:2px 8px;border-radius:10px;background:${color}20;color:${color};font-weight:500;">${m.riskLevel}</span>` : ""}
-              ${m.price ? `<span style="font-size:12px;font-weight:600;color:#1a1a1a;">${m.price}</span>` : ""}
+              ${m.price ? `<span style="font-size:12px;font-weight:600;color:#1a1a1a;">${esc(m.price)}</span>` : ""}
+            </div>
+            <div style="margin-top:8px;font-size:11px;color:#555;line-height:1.4;">
+              <b>${approx ? "Approximate (synthetic)" : m.geoSource === "manual" ? "Set manually" : "Located via OpenStreetMap"}</b><br/>
+              ${m.lat.toFixed(5)}, ${m.lng.toFixed(5)}${m.geoUpdatedAt ? `<br/>Updated ${esc(new Date(m.geoUpdatedAt).toLocaleDateString("en-IN"))}` : ""}
+              ${approx ? "<br/>Around the locality centre, not the real address." : ""}
             </div>
           </div>
         `;
@@ -221,12 +240,14 @@ export default function PropertyMap({
           filter: invert(1) hue-rotate(180deg) brightness(0.8) contrast(0.95) saturate(0.6);
         }
         .leaflet-control-attribution {
-          background: rgba(17,17,19,0.8) !important;
-          color: #52525b !important;
-          font-size: 10px !important;
+          background: rgba(17,17,19,0.92) !important;
+          color: #d4d4d8 !important;
+          font-size: 11.5px !important;
+          padding: 2px 8px !important;
         }
         .leaflet-control-attribution a {
-          color: #6366f1 !important;
+          color: #a5b4fc !important;
+          text-decoration: underline;
         }
       `}</style>
 
@@ -257,7 +278,7 @@ export default function PropertyMap({
           position: "absolute", bottom: 30, left: 10, zIndex: 1000,
           background: "rgba(17,17,19,0.9)", backdropFilter: "blur(8px)",
           border: "1px solid rgba(255,255,255,0.08)", borderRadius: 8,
-          padding: "8px 12px", display: "flex", gap: 10,
+          padding: "8px 12px", display: "flex", gap: 10, flexWrap: "wrap", maxWidth: "calc(100% - 20px)",
         }}>
           {Object.entries(RISK_COLORS).map(([level, color]) => (
             <div key={level} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10, color: "#a1a1aa" }}>
@@ -265,6 +286,10 @@ export default function PropertyMap({
               {level}
             </div>
           ))}
+          <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10, color: "#a1a1aa", borderLeft: "1px solid rgba(255,255,255,0.12)", paddingLeft: 10 }}>
+            <div style={{ width: 8, height: 8, borderRadius: "50%", background: "#a1a1aa" }} /> located
+            <div style={{ width: 8, height: 8, borderRadius: "50%", border: "1.5px dashed #a1a1aa", marginLeft: 6 }} /> approximate (synthetic)
+          </div>
         </div>
       )}
     </div>

@@ -8,6 +8,8 @@ import { getPropertyRisk } from "@/modules/risk/risk.service";
 import { listPredictions } from "@/modules/ml/ml.service";
 import { compareDocuments } from "@/modules/documents/consistency";
 import { getOwnershipEvents } from "@/modules/ownership/ownership.service";
+import { propertyComparables } from "@/providers/property-market/market.service";
+import { OFFICIAL_RECORDS } from "@/providers/land-records/assemble";
 
 const REAL_COURT_MARKER = "source eCourtsIndia";
 
@@ -16,6 +18,8 @@ export interface DataNotesInput {
   newsCount: number;
   documentCount: number;
   predictionKinds: string[];
+  geoSource?: string | null;
+  hasMarket?: boolean;
 }
 
 /** Says plainly which parts of the report are synthetic, real, or machine-read. */
@@ -32,6 +36,10 @@ export function buildDataNotes(i: DataNotesInput): string[] {
   notes.push(i.documentCount ? "Documents come from uploads; extracted fields are machine-read and only confirmed where a reviewer has confirmed or corrected them." : "No documents have been uploaded.");
 
   if (i.predictionKinds.includes("price_tier")) notes.push("The price-tier model is trained on real Kaggle property prices.");
+  if (i.geoSource === "nominatim") notes.push("The map location was looked up in OpenStreetMap (Nominatim) and may be approximate to the locality.");
+  else if (i.geoSource) notes.push("The map location is approximate (synthetic), not a surveyed position.");
+  if (i.hasMarket) notes.push("Market comparisons use a historical Kaggle listing snapshot of asking prices, not verified or live market prices.");
+  notes.push("Land facts come from uploaded documents only; Mahabhumi offers no public API, so nothing was checked against the official land record.");
   if (i.predictionKinds.includes("rule_surrogate")) notes.push("The rule-surrogate model copies the rule-based risk engine; it is a demonstration, not a prediction of real-world risk.");
   return notes;
 }
@@ -50,7 +58,7 @@ export async function buildReport(tenantId: string, propertyId: string) {
   if (!detail) return null;
   const { documents: _docs, matches, riskScore: _risk, ...property } = detail;
 
-  const [risk, docRows, links, mentions, predictions, ownership, mandatoryTypes] = await Promise.all([
+  const [risk, docRows, links, mentions, predictions, ownership, mandatoryTypes, market] = await Promise.all([
     getPropertyRisk(tenantId, propertyId),
     prisma.document.findMany({
       where: { propertyId, deletedAt: null, property: { tenantId } },
@@ -71,6 +79,7 @@ export async function buildReport(tenantId: string, propertyId: string) {
     listPredictions(tenantId, propertyId),
     getOwnershipEvents(tenantId, propertyId),
     prisma.documentType.findMany({ where: { isMandatory: true }, orderBy: { name: "asc" }, select: { name: true, slug: true } }),
+    propertyComparables(tenantId, propertyId).catch(() => null),
   ]);
 
   const documents = docRows.map((d: any) => {
@@ -113,7 +122,17 @@ export async function buildReport(tenantId: string, propertyId: string) {
     news: mentions.map((m: any) => ({ sentiment: m.sentiment, relevanceScore: m.relevanceScore, excerpt: m.matchedExcerpt, ...m.article })),
     matches,
     predictions,
+    location: {
+      latitude: property.address?.latitude ?? null,
+      longitude: property.address?.longitude ?? null,
+      source: property.address?.geoSource ?? null,
+      updatedAt: property.address?.geoUpdatedAt ?? null,
+    },
+    market: market?.stats ? { caveat: market.caveat, stats: market.stats, anomaly: market.anomaly, scope: market.scope, note: market.note, mlView: market.mlView } : null,
+    officialLandRecords: OFFICIAL_RECORDS,
     dataNotes: buildDataNotes({
+      geoSource: property.address?.geoSource ?? null,
+      hasMarket: !!market?.stats,
       courtDescriptions: links.map((l: any) => l.courtCase.description),
       newsCount: mentions.length,
       documentCount: documents.length,

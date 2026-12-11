@@ -1,0 +1,182 @@
+{
+  "source": "data/pune-real-estate/listings.csv",
+  "rows": {
+    "raw": 930,
+    "afterDuplicateRemoval": 927,
+    "afterRateFilter": 820,
+    "duplicatesRemoved": 3,
+    "noUsableRateDropped": 107
+  },
+  "missingRawColumns": {
+    "Title": 0,
+    "Price": 0,
+    "Rate_per_SqFt": 107,
+    "Carpet_Area": 84,
+    "Status": 192,
+    "Floor": 157,
+    "Transaction": 0,
+    "Furnishing": 1,
+    "facing": 151,
+    "overlooking": 171,
+    "Society": 119,
+    "Ownership": 151,
+    "Car_Parking": 373,
+    "Bathroom": 0,
+    "Balcony": 63,
+    "Super_Area": 843,
+    "Dimensions": 903,
+    "Under_Construction": 749
+  },
+  "missingParsedFeatures": {
+    "locality": 0,
+    "kind": 0,
+    "furnishing": 1,
+    "transaction": 0,
+    "status": 0,
+    "facing": 72,
+    "ownership": 73,
+    "bhk": 0,
+    "carpet_area": 0,
+    "floor_no": 84,
+    "total_floors": 84,
+    "bathrooms": 0,
+    "balconies": 45,
+    "parking_spaces": 298
+  },
+  "ratePerSqft": {
+    "count": 820,
+    "mean": 10746.668292682927,
+    "std": 6225.845655940576,
+    "quantiles": {
+      "p0": 2333.0,
+      "p1": 3735.42,
+      "p5": 5174.85,
+      "p10": 6212.5,
+      "p25": 7990.75,
+      "p50": 10000.0,
+      "p75": 12860.5,
+      "p90": 15298.2,
+      "p95": 17337.299999999996,
+      "p99": 23953.259999999987,
+      "p100": 150000.0
+    }
+  },
+  "topLocalities": [
+    {
+      "value": "Kharadi",
+      "count": 72
+    },
+    {
+      "value": "Pimpri Chinchwad",
+      "count": 49
+    },
+    {
+      "value": "Hinjawadi",
+      "count": 38
+    },
+    {
+      "value": "Baner",
+      "count": 36
+    },
+    {
+      "value": "Wakad",
+      "count": 34
+    },
+    {
+      "value": "Undri",
+      "count": 28
+    },
+    {
+      "value": "Bavdhan",
+      "count": 28
+    },
+    {
+      "value": "NIBM Road",
+      "count": 24
+    },
+    {
+      "value": "Balewadi",
+      "count": 24
+    },
+    {
+      "value": "Hadapsar",
+      "count": 20
+    },
+    {
+      "value": "Viman Nagar",
+      "count": 16
+    },
+    {
+      "value": "Magarpatta",
+      "count": 16
+    },
+    {
+      "value": "Wagholi",
+      "count": 14
+    },
+    {
+      "value": "Mundhwa",
+      "count": 14
+    },
+    {
+      "value": "Kothrud",
+      "count": 14
+    }
+  ],
+  "localityCount": 182,
+  "propertyType": [
+    {
+      "value": "Apartment",
+      "count": 728
+    },
+    {
+      "value": "Villa",
+      "count": 35
+    },
+    {
+      "value": "Flat",
+      "count": 27
+    },
+    {
+      "value": "House",
+      "count": 15
+    },
+    {
+      "value": "Penthouse",
+      "count": 11
+    },
+    {
+      "value": "Builder Floor",
+      "count": 4
+    }
+  ],
+  "bhk": [
+    {
+      "value": "3",
+      "count": 348
+    },
+    {
+      "value": "2",
+      "count": 297
+    },
+    {
+      "value": "4",
+      "count": 118
+    },
+    {
+      "value": "1",
+      "count": 57
+    }
+  ],
+  "correlationWithRate": {
+    "bhk": 0.2770703305184959,
+    "carpet_area": 0.13646522894501084,
+    "floor_no": 0.03256854533191439,
+    "total_floors": 0.1744356917008843,
+    "bathrooms": 0.26669085169505785,
+    "balconies": 0.08214400909269452,
+    "parking_spaces": -0.01658822599996969
+  },
+  "correlationNote": "Pearson correlation of each numeric feature with rate per sq ft, over rows that have both values.",
+  "generatedAt": "2026-12-07T17:58:26.499965+00:00"
+}

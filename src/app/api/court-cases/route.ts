@@ -17,13 +17,13 @@ export async function GET(request: NextRequest) {
       where.caseStatus = status;
     }
     if (court && court !== "ALL") {
-      where.courtName = { contains: court, mode: "insensitive" };
+      where.courtName = { contains: court };
     }
     if (q) {
       where.OR = [
-        { caseNumber: { contains: q, mode: "insensitive" } },
-        { title: { contains: q, mode: "insensitive" } },
-        { courtName: { contains: q, mode: "insensitive" } },
+        { caseNumber: { contains: q } },
+        { title: { contains: q } },
+        { courtName: { contains: q } },
       ];
     }
 

@@ -33,6 +33,15 @@ export async function readModelMetrics(): Promise<Record<string, unknown>> {
   return models;
 }
 
+/** EDA summary of the price-tier data (ml/artifacts/price_tier/eda.json); null if it has not been generated. */
+export async function readEda(): Promise<unknown | null> {
+  try {
+    return JSON.parse(await readFile(path.join(process.cwd(), "ml", "artifacts", "price_tier", "eda.json"), "utf-8"));
+  } catch {
+    return null;
+  }
+}
+
 const parse = (s: string | null | undefined, fallback: unknown) => {
   try {
     return JSON.parse(s || "");

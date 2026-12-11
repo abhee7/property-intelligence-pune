@@ -32,6 +32,8 @@ import {
   BrainCircuit,
 } from "lucide-react";
 import { PredictionPanel, OwnershipTimeline, ConsistencyPanel } from "@/components/intel/panels";
+import { LocatePanel } from "@/components/intel/locate-panel";
+import { MarketPanel } from "@/components/intel/market-panel";
 
 function formatPrice(n: number | null): string {
   if (!n) return "—";
@@ -323,6 +325,15 @@ export default function PropertyDetailsPage({ params }: { params: Promise<{ id: 
               </div>
             </div>
           </div>
+        </div>
+      )}
+      {activeTab === "overview" && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <LocatePanel
+            propertyId={propertyId}
+            current={{ latitude: property.address?.latitude, longitude: property.address?.longitude, geoSource: property.address?.geoSource, geoUpdatedAt: property.address?.geoUpdatedAt }}
+          />
+          <MarketPanel propertyId={propertyId} />
         </div>
       )}
 
@@ -660,7 +671,7 @@ export default function PropertyDetailsPage({ params }: { params: Promise<{ id: 
         <div className="pi-card p-6 space-y-4">
           <h3 className="font-sora text-base font-bold text-platinum flex items-center gap-2">
             <Newspaper className="w-5 h-5 text-amber-400" />
-            Property Mentioned Newspaper Articles
+            Newspaper mentions (generated sample data)
           </h3>
 
           {property.newspaperMentions?.length > 0 ? (

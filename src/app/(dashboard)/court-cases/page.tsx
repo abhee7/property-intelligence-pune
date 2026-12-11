@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { useAuthedGet } from "@/components/intel/panels";
 import {
   Scale,
   Search,
@@ -11,6 +12,35 @@ import {
   ChevronRight,
   X,
 } from "lucide-react";
+
+const REAL_MARKER = "source eCourtsIndia";
+const isSample = (c: any) => !c.description?.includes(REAL_MARKER);
+
+interface CourtSource { id: string; name: string; access: string; cost: string; can: string[]; cannot: string[]; docsUrl: string }
+
+function SourcesPanel() {
+  const { data } = useAuthedGet<{ sources: CourtSource[] }>("/api/courts/sources");
+  if (!data) return null;
+  return (
+    <details className="pi-card p-4 group">
+      <summary className="cursor-pointer text-sm font-bold text-platinum">Court data sources</summary>
+      <p className="text-xs text-platinum/50 mt-2">
+        Court statistics never identify the disputes on a single property, and people are never matched to cases by similar names.
+      </p>
+      <ul className="mt-3 grid gap-4 md:grid-cols-3">
+        {data.sources.map((s) => (
+          <li key={s.id} className="pi-surface p-3 space-y-2 text-xs">
+            <a href={s.docsUrl} target="_blank" rel="noopener noreferrer" className="font-bold text-platinum hover:underline underline-offset-2">{s.name}</a>
+            <p className="text-platinum/60">{s.access}</p>
+            <p className="text-platinum/45">Cost: {s.cost}</p>
+            <div><span className="text-emerald-300">Can:</span> <span className="text-platinum/65">{s.can.join("; ")}</span></div>
+            <div><span className="text-rose-300">Cannot:</span> <span className="text-platinum/65">{s.cannot.join("; ")}</span></div>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 export default function CourtCasesPage() {
   const { getAccessToken } = useAuth();
@@ -68,6 +98,15 @@ export default function CourtCasesPage() {
         </div>
       </div>
 
+      {cases.some(isSample) && (
+        <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-3 text-xs text-sky-300">
+          Sample data: cases marked &ldquo;Sample data&rdquo; are synthetic records seeded for the prototype, not fetched from any court.
+          Only cases marked &ldquo;eCourtsIndia&rdquo; were retrieved from a live source.
+        </div>
+      )}
+
+      <SourcesPanel />
+
       {/* Filter Bar */}
       <div className="pi-card p-4 flex flex-col sm:flex-row items-center gap-3">
         <div className="pi-input relative flex-1 w-full flex items-center rounded-xl">
@@ -114,6 +153,11 @@ export default function CourtCasesPage() {
                 </span>
                 <StatusBadge status={c.caseStatus} size="sm" />
               </div>
+              {isSample(c) ? (
+                <span className="pi-pill text-[10px] px-2.5 py-0.5 uppercase tracking-wide bg-sky-500/12 text-sky-300 border-sky-500/30">Sample data</span>
+              ) : (
+                <p className="text-[11px] text-platinum/45">Source: eCourtsIndia · retrieved {new Date(c.createdAt).toLocaleString()}</p>
+              )}
 
               <div>
                 <h3 className="font-sora font-bold text-base text-platinum">
